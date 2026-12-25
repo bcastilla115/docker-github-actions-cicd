@@ -1,0 +1,16 @@
+digraph network {
+ graph [rankdir=LR,bgcolor="white",pad=0.25,nodesep=0.4,ranksep=0.65,fontname="Helvetica",label="Staging network | no inbound ports",labelloc=t,fontsize=18];
+ node [shape=box,style="rounded,filled",color="#617b91",fillcolor="#edf3f8",fontname="Helvetica",fontsize=12];
+ edge [color="#617b91",fontname="Helvetica",fontsize=10];
+ subgraph cluster_vpc {
+   label="VPC 10.20.0.0/16 | DNS enabled";color="#d29a50";style=rounded;
+   subgraph cluster_subnet {
+     label="Public subnet 10.20.1.0/24 | 1 AZ";color="#92aabd";style=rounded;
+     ec2 [label="EC2 t3.small\nUbuntu 24.04 amd64\nIPv4 / IMDSv2\nSG: zero ingress"];
+     rt [label="Route table\n0.0.0.0/0 -> IGW"];ec2 -> rt [label="outbound"];
+   }
+   igw [label="Internet Gateway",fillcolor="#fff1d9"];rt -> igw;
+ }
+ ssm [label="AWS SSM\nHTTPS 443"];ghcr [label="Docker registries\nHTTPS 443"];apt [label="Ubuntu package mirrors\nHTTP/HTTPS"];
+ igw -> ssm;igw -> ghcr;igw -> apt;
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT Asset Inventory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#132b3e;font:15px system-ui,sans-serif}
+header{background:#142e45;color:white;padding:24px max(20px,calc((100% - 860px)/2))}
+h1{font-size:26px;margin:0}main{max-width:900px;margin:32px auto;padding:0 20px}
+.panel{background:white;border:1px solid #dbe3eb;border-radius:10px;padding:24px;overflow:auto}
+.status{display:flex;gap:15px;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid #e0e6ec}
+th{color:#4e687e}small{color:#4e687e}a{color:#176b9d}#status{font-weight:600}
+</style>
+</head>
+<body><header><h1>IT Asset Inventory</h1><span>Internal staging demo</span></header>
+<main><section class="panel"><div class="status"><strong id="status">Checking service…</strong>
+<small id="version">Version: loading</small></div>
+<table><thead><tr><th>Hostname</th><th>Type</th><th>Status</th></tr></thead><tbody id="assets"></tbody></table>
+<p><small>Synthetic inventory data · Read only</small></p><a href="/docs">API documentation</a></section></main>
+<script>
+async function load() {
+  const status = document.getElementById("status");
+  const version = document.getElementById("version");
+  try {
+    const v = await fetch("/version");
+    if (v.ok) {
+      const data = await v.json();
+      version.textContent = "Version: " + data.version + " · " + data.commit.slice(0,12);
+    }
+    const h = await fetch("/health");
+    if (!h.ok) throw new Error("Health check failed");
+    const r = await fetch("/assets");
+    if (!r.ok) throw new Error("Assets unavailable");
+    const rows = await r.json();
+    for (const item of rows) {
+      const tr = document.createElement("tr");
+      for (const key of ["hostname","tipo","estado"]) {
+        const td = document.createElement("td");
+        td.textContent = item[key];
+        tr.appendChild(td);
+      }
+      document.getElementById("assets").appendChild(tr);
+    }
+    status.textContent = "● Healthy";
+    status.style.color = "#187451";
+  } catch (_) {
+    status.textContent = "● Service unavailable";
+    status.style.color = "#a23535";
+  }
+}
+load();
+</script></body></html>

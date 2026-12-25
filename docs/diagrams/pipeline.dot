@@ -1,0 +1,8 @@
+digraph pipeline {
+ graph [rankdir=TB,bgcolor="white",pad=0.2,nodesep=0.3,ranksep=0.3,fontname="Helvetica",label="CI/CD and rollback decision",labelloc=t,fontsize=18];
+ node [shape=box,style="rounded,filled",color="#617b91",fillcolor="#edf3f8",fontname="Helvetica",fontsize=11];
+ edge [color="#617b91",fontname="Helvetica",fontsize=10];
+ pr [label="Pull request"];test [label="Lint / tests / build / scan"];check [label="Checks pass?",shape=diamond];fix [label="Block merge / fix",fillcolor="#fde7e7"];
+ main [label="Merge main"];publish [label="Revalidate / build once / smoke / scan / publish digest"];gate [label="Staging enabled + approved?",shape=diamond];done [label="Image published",fillcolor="#e3f5ec"];deploy [label="OIDC / SSM deploy same digest"];smoke [label="Health / assets / version OK?",shape=diamond];pass [label="Save current / optional release tag",fillcolor="#e3f5ec"];rollback [label="Restore previous digest and config\nRevalidate and report CD failure",fillcolor="#fde7e7"];
+ pr -> test -> check;check -> fix [label="No"];check -> main [label="Yes"];main -> publish -> gate;gate -> done [label="No"];gate -> deploy [label="Yes"];deploy -> smoke;smoke -> pass [label="Yes"];smoke -> rollback [label="No"];
+}

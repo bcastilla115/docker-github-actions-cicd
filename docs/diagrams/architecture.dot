@@ -1,0 +1,31 @@
+digraph architecture {
+ graph [rankdir=TB,bgcolor="white",pad=0.2,nodesep=0.3,ranksep=0.5,fontname="Helvetica",label="Automated Application Delivery | DevOps Junior",labelloc=t,fontsize=18];
+ node [shape=box,style="rounded,filled",color="#63798c",fillcolor="#eef4f8",fontname="Helvetica",fontsize=11,margin="0.15,0.12"];
+ edge [color="#586d81",fontname="Helvetica",fontsize=9];
+ pc [label="Developer / operator\nGit, Docker, AWS CLI"];
+ subgraph cluster_github {
+   label="GitHub";color="#a7baca";style=rounded;
+   repo [label="Repository\nPR -> main"];ci [label="CI\nRuff / Pytest / Build / Scan",fillcolor="#e7f1ff"];
+   cd [label="CD publish\nRevalidate / build / scan"];gate [label="Staging approval\nmain only",fillcolor="#e3f5ec"];ghcr [label="GHCR public\nSHA tag + digest",fillcolor="#e3f5ec"];
+   {rank=same; repo; ci; cd;}
+   {rank=same; ghcr; gate;}
+   repo -> ci -> cd;cd -> ghcr [label="push"];cd -> gate [label="digest"];
+ }
+ subgraph cluster_aws {
+   label="AWS us-east-1";labeljust=l;fontsize=14;color="#d29a50";style=rounded;
+   sts [label="IAM / STS\nOIDC temporary role",fillcolor="#fff1d9"];ssm [label="Systems Manager\nRun Command"];
+   subgraph cluster_vpc {
+     label="VPC | no inbound";labeljust=l;fontsize=13;color="#d29a50";style=rounded;
+     subgraph cluster_ec2 {
+       label="EC2 | Compose";labeljust=l;fontsize=13;color="#a7baca";style=rounded;
+       script [label="Deploy / smoke / rollback",fillcolor="#e3f5ec"];app [label="FastAPI\n127.0.0.1:8000"];db [label="PostgreSQL 16\ninternal:5432"];vol [label="pgdata",shape=cylinder];
+       {rank=same; script; app; db; vol;}
+       script -> app [label="replace"];app -> db [label="SQL"];db -> vol;
+     }
+   }
+   {rank=same; sts; ssm;}
+   sts -> ssm [label="authorize"];ssm -> script [label="run"];
+ }
+ pc -> repo [label="PR"];gate -> sts [label="OIDC",color="#168273"];ghcr -> app [label="pull by digest",style=dashed,color="#168273"];
+ pc -> ssm [label="Session Manager tunnel",style=dashed,constraint=false];
+}

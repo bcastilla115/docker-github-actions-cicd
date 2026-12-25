@@ -1,0 +1,56 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_USER: inventory_app
+          POSTGRES_PASSWORD: ci-disposable-password
+          POSTGRES_DB: it_inventory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inventory_app -d it_inventory"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      POSTGRES_USER: inventory_app
+      POSTGRES_PASSWORD: ci-disposable-password
+      POSTGRES_DB: it_inventory
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "5432"
+      RUN_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Lint and test
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m ruff check app tests
+          python -m pytest -q
+      - name: Build and run candidate
+        run: |
+          docker build --platform linux/amd64 --build-arg BUILD_SHA="$GITHUB_SHA" \
+            --build-arg APP_VERSION="$(cat VERSION)" -t inventory-ci:local .
+          docker run --rm -d --name inventory-ci --network host \
+            -e POSTGRES_DB -e POSTGRES_USER -e POSTGRES_PASSWORD \
+            -e DATABASE_HOST -e DATABASE_PORT inventory-ci:local
+          trap 'docker rm -f inventory-ci >/dev/null 2>&1 || true' EXIT
+          bash scripts/smoke-test.sh "$GITHUB_SHA"
+      - name: Scan candidate
+        run: bash scripts/scan-image.sh inventory-ci:local

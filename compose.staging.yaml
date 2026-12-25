@@ -1,0 +1,32 @@
+name: it-inventory-staging
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-it_inventory}
+      POSTGRES_USER: ${POSTGRES_USER:-inventory_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?host must generate password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+  app:
+    image: ${IMAGE_REF:?immutable image digest required}
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-it_inventory}
+      POSTGRES_USER: ${POSTGRES_USER:-inventory_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?host must generate password}
+      DATABASE_HOST: ${APP_DATABASE_HOST:-db}
+      DATABASE_PORT: "5432"
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  pgdata:

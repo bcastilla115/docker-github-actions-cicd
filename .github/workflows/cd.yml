@@ -1,0 +1,148 @@
+name: CD
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# One workflow at a time, including its authorized deployment.
+concurrency:
+  group: delivery-main
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_ref: ${{ steps.push.outputs.image_ref }}
+      build_sha: ${{ steps.push.outputs.build_sha }}
+      app_version: ${{ steps.push.outputs.app_version }}
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_USER: inventory_app
+          POSTGRES_PASSWORD: ci-disposable-password
+          POSTGRES_DB: it_inventory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inventory_app -d it_inventory"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      POSTGRES_USER: inventory_app
+      POSTGRES_PASSWORD: ci-disposable-password
+      POSTGRES_DB: it_inventory
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: "5432"
+      RUN_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Lint and test exact main commit
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m ruff check app tests
+          python -m pytest -q
+      - name: Build and smoke test image
+        run: |
+          docker build --platform linux/amd64 --build-arg BUILD_SHA="$GITHUB_SHA" \
+            --build-arg APP_VERSION="$(cat VERSION)" -t inventory-candidate:local .
+          docker run --rm -d --name inventory-candidate --network host \
+            -e POSTGRES_DB -e POSTGRES_USER -e POSTGRES_PASSWORD \
+            -e DATABASE_HOST -e DATABASE_PORT inventory-candidate:local
+          trap 'docker rm -f inventory-candidate >/dev/null 2>&1 || true' EXIT
+          bash scripts/smoke-test.sh "$GITHUB_SHA"
+      - name: Scan the same image
+        run: bash scripts/scan-image.sh inventory-candidate:local
+      - name: Push scanned image and capture digest
+        id: push
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$repo:sha-$GITHUB_SHA"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker tag inventory-candidate:local "$tag"
+          docker push "$tag" 2>&1 | tee /tmp/push-output.log
+          digest=$(grep -oE 'digest: sha256:[a-f0-9]{64}' /tmp/push-output.log | tail -1 | cut -d' ' -f2)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "image_ref=$repo@$digest" >> "$GITHUB_OUTPUT"
+          echo "build_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "app_version=$version" >> "$GITHUB_OUTPUT"
+          printf 'Image: %s@%s\nCommit: %s\n' "$repo" "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    name: deploy-staging
+    needs: publish
+    if: ${{ github.ref == 'refs/heads/main' && vars.STAGING_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure temporary AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: inventory-staging
+      - name: Deploy immutable image via SSM
+        env:
+          IMAGE_REF: ${{ needs.publish.outputs.image_ref }}
+          BUILD_SHA: ${{ needs.publish.outputs.build_sha }}
+          INSTANCE_ID: ${{ vars.STAGING_INSTANCE_ID }}
+          FAULT: ${{ vars.STAGING_TEST_FAILURE || 'false' }}
+        run: bash scripts/ssm-deploy.sh "$IMAGE_REF" "$BUILD_SHA" "$INSTANCE_ID" "$FAULT"
+
+  release:
+    name: release-tag
+    needs: [publish, deploy]
+    if: ${{ needs.deploy.result == 'success' && vars.RELEASE_VERSION == needs.publish.outputs.app_version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Promote verified digest without rebuilding
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_REF: ${{ needs.publish.outputs.image_ref }}
+          VERSION: ${{ needs.publish.outputs.app_version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          [[ "$IMAGE_REF" == "$repo"@sha256:* ]]
+          digest=${IMAGE_REF#*@}
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          tag="$repo:v$VERSION"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          if existing=$(docker buildx imagetools inspect "$tag" 2>&1); then
+            actual=$(awk '$1 == "Digest:" {print $2; exit}' <<<"$existing")
+            [[ "$actual" == "$digest" ]] || { echo "Release tag already exists; bump VERSION"; exit 1; }
+          else
+            # Only a missing manifest may create a new tag; do not overwrite on auth/network errors.
+            grep -qiE 'manifest unknown|not found|MANIFEST_UNKNOWN' <<<"$existing" || { echo "Cannot verify release tag"; exit 1; }
+            docker buildx imagetools create --prefer-index=false -t "$tag" "$IMAGE_REF"
+          fi
+          actual=$(docker buildx imagetools inspect "$tag" | awk '$1 == "Digest:" {print $2; exit}')
+          [[ "$actual" == "$digest" ]] || { echo "Release digest mismatch; do not use tag"; exit 1; }
+          echo "Release verified: $tag @ $digest" >> "$GITHUB_STEP_SUMMARY"

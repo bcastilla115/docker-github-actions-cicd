@@ -1,0 +1,14 @@
+aws_region             = "us-east-1"
+project_name           = "docker-cicd"
+instance_type          = "t3.small"
+root_volume_size       = 20
+github_repository      = "bcastilla115/docker-github-actions-cicd"
+# REQUIRED: replace after checking Canonical official Ubuntu AMI in this region.
+ami_id = "ami-REPLACE"
+# Select exactly one option after account inspection:
+create_oidc_provider = false
+# oidc_provider_arn = "arn:aws:iam::ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com"
+# Or if no existing provider: create_oidc_provider = true (delete ARN).
+# New repositories use immutable owner and repository IDs; replace numeric placeholders.
+github_oidc_subject = "repo:bcastilla115@OWNER_ID/docker-github-actions-cicd@REPO_ID:environment:staging"
+postgres_image = "postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa"
