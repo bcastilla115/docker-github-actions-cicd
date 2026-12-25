@@ -11,8 +11,8 @@ chmod 644 "$work/candidate.tar"
 mkdir "$work/cache"
 chmod 777 "$work/cache" # isolated ephemeral runner cache only
 # Report all HIGH/CRITICAL, then block fixable HIGH/CRITICAL.
-docker run --rm -v "$work/candidate.tar:/scan/candidate.tar:ro" -v "$work/cache:/cache" "$scanner" --cache-dir /cache image \
+docker run --rm --user "$(id -u):$(id -g)" -v "$work/candidate.tar:/scan/candidate.tar:ro" -v "$work/cache:/cache" "$scanner" --cache-dir /cache image \
   --scanners vuln --severity HIGH,CRITICAL --exit-code 0 --input /scan/candidate.tar
-docker run --rm -v "$work/candidate.tar:/scan/candidate.tar:ro" -v "$work/cache:/cache" "$scanner" --cache-dir /cache image \
+docker run --rm --user "$(id -u):$(id -g)" -v "$work/candidate.tar:/scan/candidate.tar:ro" -v "$work/cache:/cache" "$scanner" --cache-dir /cache image \
   --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
   --input /scan/candidate.tar
