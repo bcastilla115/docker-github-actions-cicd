@@ -1,14 +1,14 @@
 # Decisiones y límites
 
-- API read-only mínima, inventario sintético. Fuente LAB WEB 02 no disponible: equivalente nuevo, no desarrollo avanzado.
+- API read-only mínima, inventario sintético. Aplicación de demostración simple; el alcance es infraestructura y entrega automatizada.
 - Dos workflows; job release opcional en CD, solo tras staging verde y RELEASE_VERSION coincidente. Tag de commit+digest; release por mismo digest sin rebuild.
-- Una EC2 x86_64 y SG sin ingress, IPv4 salida. SSM sin SSH. No HA, EKS, NAT, ALB, RDS ni dominio; no producción.
+- Una EC2 x86_64 y SG sin ingress, IPv4 salida. SSM sin SSH. Región ejecutada: us-east-2 (Ohio), tras identificar una restricción SCP en us-east-1. No HA, EKS, NAT, ALB, RDS ni dominio; no producción.
 - Terraform state local; cambios a scripts/Compose empaquetados en user-data reemplazarán EC2 y borrarán volumen, solo como cambio IaC explícito. Releases de app no hacen Terraform apply.
 - PostgreSQL con volumen, usuario propietario de demo; no auténticos datos empresariales, backups ni migraciones avanzadas.
 - OIDC subject exacto, environment main protegido. Repos nuevos requieren IDs inmutables si configuración por defecto; no usar wildcard. SSM RunShellScript puede ejecutar como root en esta instancia.
 - Prueba controlada STAGING_TEST_FAILURE, solo hostname BD del candidato; restore usa db. CD sigue rojo tras rollback.
-- Dependencias Python de runtime y desarrollo fijadas para Linux Python 3.12. Imágenes Python, PostgreSQL y Trivy con digests resueltos del registry al preparar paquete; no prueba de pull real. Lockfile AWS generado; actualizar versiones mediante PR tras scan. No prometer compatibilidad sin pruebas.
-- Presupuesto objetivo US$5–10, 24–30 h del plan original; paquete reduce escritura, no el aprendizaje/validación. Credenciales y precios reales pendientes de preflight.
+- Dependencias Python de runtime y desarrollo fijadas para Linux Python 3.12. Imágenes Python, PostgreSQL y Trivy con digests resueltos del registry al preparar paquete; pull, build y scan comprobados durante la ejecución del laboratorio. Lockfile AWS generado; actualizar versiones mediante PR tras scan. No prometer compatibilidad sin pruebas.
+- Infraestructura temporal destruida tras validar ambos despliegues. El costo definitivo no se ha verificado en Billing.
 - Fuente: Especificación técnica V1.0 (24/12/2026). Referencias oficiales:
   - https://github.com/actions/checkout/releases/tag/v7.0.1
   - https://github.com/actions/setup-python/releases/tag/v7.1.0

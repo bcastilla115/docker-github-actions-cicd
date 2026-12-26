@@ -12,7 +12,7 @@ digraph architecture {
    repo -> ci -> cd;cd -> ghcr [label="push"];cd -> gate [label="digest"];
  }
  subgraph cluster_aws {
-   label="AWS us-east-1";labeljust=l;fontsize=14;color="#d29a50";style=rounded;
+   label="AWS us-east-2 (Ohio)";labeljust=l;fontsize=14;color="#d29a50";style=rounded;
    sts [label="IAM / STS\nOIDC temporary role",fillcolor="#fff1d9"];ssm [label="Systems Manager\nRun Command"];
    subgraph cluster_vpc {
      label="VPC | no inbound";labeljust=l;fontsize=13;color="#d29a50";style=rounded;
@@ -27,5 +27,5 @@ digraph architecture {
    sts -> ssm [label="authorize"];ssm -> script [label="run"];
  }
  pc -> repo [label="PR"];gate -> sts [label="OIDC",color="#168273"];ghcr -> app [label="pull by digest",style=dashed,color="#168273"];
- pc -> ssm [label="Session Manager tunnel",style=dashed,constraint=false];
+ pc -> ssm [label="Session Manager shell",style=dashed,constraint=false];
 }

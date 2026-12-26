@@ -1,36 +1,63 @@
 # Automated Application Delivery Pipeline
 
-**DevOps Junior portfolio · Docker + GitHub Actions · AWS staging**
+**DevOps portfolio | Docker · GitHub Actions · Terraform · AWS**
 
-A minimal read-only IT inventory API simulates software supplied by a development team. The project focuses on containerization, automated validation, image distribution, deployment and recovery, not advanced application development. All inventory data is synthetic.
+A guided DevOps lab for an internal IT asset inventory application. The goal is to replace manual delivery with a repeatable pipeline that validates, packages, publishes and deploys a small read-only application. The Python API is a simple demonstration workload; this project focuses on infrastructure and software delivery rather than advanced application development. All inventory records are synthetic.
 
-> Status: initial implementation prepared with assistance. Real Docker, GitHub Actions, AWS deployment and live rollback evidence are pending. See [validation record](docs/evidence/validation.md).
+**Status:** implemented and validated on 25 December 2026. AWS staging infrastructure was subsequently destroyed and resource cleanup verified. GHCR images and workflow history remain available.
 
 ## Architecture
 
 ![End-to-end architecture](docs/diagrams/architecture.png)
 
-PRs are validated. Main is revalidated and its scanned image is published to GHCR. After staging approval, GitHub obtains temporary AWS credentials through OIDC and requests deployment via SSM. Compose replaces the API with its immutable digest while retaining PostgreSQL data. No EC2 inbound port is opened.
+- Pull requests require a successful CI check before merging into the protected main branch.
+- Main triggers a new validation, build, scan and push to GitHub Container Registry (GHCR).
+- A manually approved staging job authenticates to AWS using OIDC and temporary credentials, then uses SSM Run Command to deploy the immutable image digest.
+- Docker Compose runs FastAPI and PostgreSQL on one EC2 instance. The application binds only to loopback and PostgreSQL is not exposed to the internet.
+- A failed candidate is replaced with the previous verified image and configuration. The CD run remains failed even after successful recovery.
 
-- [Network diagram](docs/diagrams/network.png)
-- [Pipeline and rollback diagram](docs/diagrams/pipeline.png)
-- [Implementation guide (Spanish)](docs/runbooks/implementation.md)
-- [Operations and cleanup (Spanish)](docs/runbooks/operations.md)
-- [Technical decisions](docs/decisions.md)
-- [Troubleshooting](docs/troubleshooting/README.md)
-- [Interview guide](docs/GUIA_ENTREVISTA.md)
+[Network diagram](docs/diagrams/network.png) · [Pipeline and rollback diagram](docs/diagrams/pipeline.png)
 
-## Stack
+## Technology stack
 
-Python 3.12, FastAPI, PostgreSQL 16, Docker, Compose, pytest, Ruff, Trivy, GitHub Actions, GHCR, Terraform, EC2, IAM OIDC, Systems Manager and Bash. One staging instance, no production HA or public endpoint.
+Docker, Docker Compose, Git, GitHub Actions, Ruff, pytest, Trivy, GHCR, Terraform, AWS EC2, IAM/OIDC, Systems Manager, Bash, Python/FastAPI and PostgreSQL.
 
-## Local quick start
+## Results
 
-Docker Desktop with Linux containers and Compose v2 required. PowerShell (inside repository):
+| Validation | Observed result |
+|---|---|
+| Local containers and database persistence | Passed; a new record survived container recreation |
+| CI and branch protection | PR validation passed; required check configured |
+| Security scanning | Passed the configured gate for fixable HIGH/CRITICAL vulnerabilities |
+| Image delivery | GHCR pull by digest, including anonymous access, succeeded |
+| AWS staging | 16 Terraform resources created; EC2 and SSM online in us-east-2 |
+| Initial deployment | v1.0.0 deployed and API healthy |
+| Controlled failure | v1.1.0 failed staging smoke checks; automatic rollback restored v1.0.0 |
+| Recovery and update | v1.1.0 deployed successfully; release tag verified |
+| Cleanup | 16 resources destroyed; no matching active EC2, EBS, VPC, EIP or lab IAM/OIDC resources found |
+
+![Successful staging deployment](docs/evidence/11-cd-staging-deployment.png)
+
+[Validation record and pipeline links](docs/evidence/validation.md) · [Troubleshooting and incidents](docs/troubleshooting/README.md)
+
+## CI/CD workflow
+
+| Workflow/job | Trigger and responsibility |
+|---|---|
+| CI / validate | Pull request to main: lint, automated tests with disposable PostgreSQL, build, smoke and security scan |
+| CD / publish | Push to main: repeat checks, build, scan and publish validated image with SHA tag and digest |
+| CD / deploy-staging | Enabled and manually approved: short-lived AWS credentials via OIDC, SSM deployment and smoke tests |
+| CD / release-tag | Optional: promote the verified digest after a successful staging deployment |
+
+The package is public for anonymous pulls. A release tag is not proof of production readiness; the digest identifies the exact tested image.
+
+## Run the application locally
+
+Docker with Linux containers and Docker Compose are required. From the repository root in PowerShell:
 
 ~~~powershell
 Copy-Item .env.example .env
-# Edit .env and choose a local-only password.
+# Set a local-only password in .env before starting.
 docker compose up -d --build
 docker compose ps
 Invoke-RestMethod http://127.0.0.1:8000/health
@@ -38,32 +65,18 @@ Invoke-RestMethod http://127.0.0.1:8000/assets
 Invoke-RestMethod http://127.0.0.1:8000/version
 ~~~
 
-Open http://127.0.0.1:8000. Preserve database volume with docker compose down (never down -v unless deliberately deleting local data).
+Open http://127.0.0.1:8000. Use `docker compose down` to remove containers without deleting the database volume. Avoid `down -v` unless intentionally removing test data.
 
-Run Python and script tests in WSL/Linux:
+## AWS staging
 
-~~~bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m ruff check app tests
-python -m pytest -q
-~~~
+The lab used Ohio (us-east-2), one t3.small instance, 20 GiB encrypted gp3 storage, a dedicated VPC and subnet, Internet Gateway, an outbound-only security group, IAM roles and a dedicated GitHub OIDC provider. Access was verified through SSM shell, without SSH or public inbound rules.
 
-Two PostgreSQL integration tests require a disposable test database and RUN_DB_TESTS=1; CI supplies it. Never run against a business database.
+The staging environment is no longer running. Deployment is disabled to prevent attempts against destroyed resources. Review the runbooks, budget, current AMI, permissions and Terraform plan before recreating the infrastructure.
 
-## CI/CD
+- [Implementation runbook](docs/runbooks/implementation.md)
+- [Operations and cleanup](docs/runbooks/operations.md)
+- [Technical decisions](docs/decisions.md)
 
-- CI / validate: PR to main. Lint, test PostgreSQL and scripts, build and smoke candidate, scan fixable HIGH/CRITICAL vulnerabilities. No AWS or package-writing permissions.
-- CD / publish: main only, repeat checks, build once, scan and push the same image, export digest.
-- CD / deploy-staging: only when STAGING_ENABLED=true and staging is approved. Short-lived OIDC credentials, remote SSM execution and health verification. Candidate rollback leaves failed job red.
-- CD / release-tag: optional version alias after successful staging; same digest, no rebuild.
-- GHCR package visibility is separate; public package required for anonymous pull.
+## Scope and limitations
 
-## Infrastructure and cleanup
-
-Follow the implementation guide before Terraform. Review budget, verified AMI, OIDC subject, protected environment and Terraform plan before creating resources. No permanent AWS keys in GitHub. After testing, disable deployment, verify SSM idle, review and destroy lab resources; preserve unrelated IAM providers.
-
-## Definition of done
-
-Failed PR blocked; two healthy releases deployed; controlled candidate failure recovers previous digest; volume persists; evidence and cleanup recorded. Do not claim production availability or advanced Python expertise.
+This is a single-instance laboratory, not a production or high-availability platform. The controlled rollback demonstrates application recovery, not zero downtime, database recovery or disaster recovery. No public application endpoint, Kubernetes, managed database or load balancer is required. The work was guided and validated through actual deployments, troubleshooting and recorded evidence.

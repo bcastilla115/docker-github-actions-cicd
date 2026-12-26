@@ -16,7 +16,6 @@ app/static/index.html
 compose.staging.yaml
 compose.yaml
 db/init.sql
-docs/GUIA_ENTREVISTA.md
 docs/decisions.md
 docs/diagrams/architecture.dot
 docs/diagrams/architecture.png

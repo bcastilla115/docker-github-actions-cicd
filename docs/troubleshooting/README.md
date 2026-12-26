@@ -1,4 +1,4 @@
-# Troubleshooting — escenarios previstos
+# Troubleshooting
 
 | Síntoma | Verificar / acción |
 |---|---|
@@ -11,4 +11,11 @@
 | Falta espacio | df -h y docker system df; preservar digest actual/anterior y volumen. |
 | Release existe | Comparar digest; no sobrescribir, incrementar VERSION si corresponde. |
 
-Registrar incidentes reales: descripción, consultas, cambios, pruebas, resultados y reversión. Los anteriores son escenarios, no incidencias ya realizadas.
+## Incidencias observadas — 25/12/2026
+
+| Incidencia | Causa y tratamiento | Resultado |
+|---|---|---|
+| Trivy cache cleanup failed | Archivos creados con otro propietario. PR #1 ejecutó el escáner con UID/GID del runner y eliminó permisos 777 innecesarios. | CI y CD posteriores exitosos; gate de seguridad conservado. |
+| EC2 DescribeImages en us-east-1 denegado | Denegación explícita SCP. Se verificó la región previamente utilizada y permitida, us-east-2. No se modificó la SCP. | AMI verificada; Terraform desplegó en Ohio. |
+| Terraform plan en PowerShell | Interpretación del argumento -out. Se delimitó el argumento completo con comillas. | Plan guardado y aplicado correctamente. |
+| Candidato v1.1.0 fallido (prueba controlada) | STAGING_TEST_FAILURE=true configura un hostname incorrecto de PostgreSQL para el candidato. Smoke test falló y el script restauró la aplicación anterior. | Rollback PASS, CD rojo esperado; recuperación v1.0.0 comprobada. La segunda ejecución con el fallo desactivado desplegó v1.1.0 correctamente. |
