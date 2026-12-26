@@ -74,10 +74,10 @@ terraform state list
 3. Comprueba recursos del proyecto y roles (no borrar ajenos):
 
 ~~~bash
-aws ec2 describe-instances --region us-east-1 --filters Name=tag:Project,Values=docker-cicd Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down --query 'Reservations[].Instances[].InstanceId'
-aws ec2 describe-volumes --region us-east-1 --filters Name=tag:Project,Values=docker-cicd
-aws ec2 describe-vpcs --region us-east-1 --filters Name=tag:Project,Values=docker-cicd
-aws ec2 describe-addresses --region us-east-1 --filters Name=tag:Project,Values=docker-cicd
+aws ec2 describe-instances --region us-east-2 --filters Name=tag:Project,Values=docker-cicd Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down --query 'Reservations[].Instances[].InstanceId'
+aws ec2 describe-volumes --region us-east-2 --filters Name=tag:Project,Values=docker-cicd
+aws ec2 describe-vpcs --region us-east-2 --filters Name=tag:Project,Values=docker-cicd
+aws ec2 describe-addresses --region us-east-2 --filters Name=tag:Project,Values=docker-cicd
 aws iam get-role --role-name docker-cicd-staging-github
 aws iam get-role --role-name docker-cicd-staging-ec2
 aws iam get-instance-profile --instance-profile-name docker-cicd-staging-profile
