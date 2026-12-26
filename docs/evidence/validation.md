@@ -1,58 +1,52 @@
-# Validation record — 25/12/2026
+# Validation record — 25 December 2026
 
-Esta bitácora se refiere exclusivamente a las comprobaciones realizadas al preparar el paquete. NO es evidencia de un despliegue AWS o un pipeline remoto. Bryan completará la matriz con outputs reales.
+Real execution of a guided portfolio lab. Results below distinguish observed evidence from items that were not independently tested.
 
-## Comprobaciones ejecutadas en el entorno de preparación
-
-| Verificación | Resultado |
-|---|---|
-| Instalación Python 3.12 de dependencias runtime/dev | PASA; versiones exactas resueltas y fijadas |
-| Ruff (app y tests) | PASA |
-| Pytest | 10 PASA, 2 omitidas (PostgreSQL real) |
-| Control Bash simulado | 4 dentro de las 10 pruebas: deploy correcto + rollback automático, primer fallo sin previo, rollback manual, entrada inválida (ver tests) |
-| Bash syntax | PASA, 6 scripts y user-data renderizado |
-| YAML y HCL parseo | PASA |
-| Actionlint 1.7.12 (ci.yml y cd.yml) | PASA (validación estática, no ejecución en GitHub) |
-| Terraform 1.15.8 init -backend=false | PASA, provider AWS 6.75.0 firmado instalado |
-| Terraform fmt -check | PASA |
-| Terraform providers lock windows_amd64 + linux_amd64 | PASA, .terraform.lock.hcl generado |
-| Terraform validate | PENDIENTE: proveedor no puede iniciar socket UNIX (Operation not permitted); ejecutar en PC |
-| User-data renderizado y gzip | PASA Bash parseo y tamaño inferior a 16 KiB; no ejecutado en EC2 |
-| Digests base Python, PostgreSQL y Trivy | PASA resolución de manifest y coincidencia SHA256 del cuerpo; pull/exec pendientes |
-| PostgreSQL real | PENDIENTE: servidor temporal no pudo crear socket AF_UNIX en entorno de preparación |
-| Docker / Compose / Trivy real | PENDIENTE, Docker no instalado en este entorno |
-| GitHub / AWS / SSM | PENDIENTE; no se publicaron repositorios ni se crearon recursos |
-
-Salida pytest final:
-
-~~~
-...s......s.  [100%]
-10 passed, 2 skipped
-~~~
-
-La simulación de scripts usa un Docker ficticio y smoke ficticio para verificar ramas de control y archivos de estado; no demuestra que Compose o SSM hayan funcionado. El gate Trivy puede bloquear dependencias o imágenes por vulnerabilidades actuales; no se presumen resultados verdes.
-
-## Matriz de aceptación V1.0 para ejecución real
-
-| ID | PASA cuando | Estado |
+| ID | Validation | Result / evidence |
 |---|---|---|
-| T01 | Local /health 200, /assets lista, /version | Pendiente Docker |
-| T02 | Pytest completo con PostgreSQL efímero | Parcial: 10/12 |
-| T03 | Registro nuevo persiste entre recreaciones | Pendiente |
-| T04 | Build/scan real sin vulnerabilidades bloqueantes | Pendiente |
-| T05 | PR fallido no permite merge | Pendiente |
-| T06 | PR corregido permite merge | Pendiente |
-| T07 | GHCR SHA/digest, pull público | Pendiente |
-| T08 | Plan/apply; SSM online; SG 0 ingress | Pendiente |
-| T09 | OIDC credenciales temporales, autorización | Pendiente |
-| T10 | Versiones 1.0.0 y 1.1.0 sanas en staging | Pendiente |
-| T11 | Fallo controlado candidato; digest previo sano + CD rojo | Parcial: simulación |
-| T12 | Auditoría de secretos, contexto e historial | Pendiente historial remoto |
-| T13 | Destroy, recursos ausentes y Billing revisado | Pendiente |
-| T14 | Defensa personal reproducible | Pendiente |
+| T01 | Local health, inventory and version | PASS — both containers healthy; six seed records |
+| T02 | Automated lint, tests and PostgreSQL integration | PASS — required CI validate job succeeded; exact test count not recorded here |
+| T03 | Persistent database volume | PASS — SRV-PERSIST remained after container recreation |
+| T04 | Real container build and security gate | PASS — CI/CD security gate succeeded after correcting Trivy cache ownership |
+| T05 | Deliberately failing PR blocked from merging | Not independently tested; required validation rule configured and observed on PR #3 |
+| T06 | Corrected Pull Request | PASS — PR #1 CI green, merged to main |
+| T07 | GHCR pull by SHA-256 digest | PASS — image pull and anonymous pull verified |
+| T08 | AWS infrastructure and SSM | PASS — 16 resources created in us-east-2; bootstrap READY and both services installed; no inbound rules |
+| T09 | OIDC and SSM deployment | PASS — approved CD deployment completed without stored AWS access keys |
+| T10 | Staging releases | PASS — v1.0.0 and v1.1.0 healthy; v1.1.0 GHCR release digest verified |
+| T11 | Controlled deployment failure and recovery | PASS — candidate smoke failed, automatic recovery restored healthy v1.0.0, failed deployment remained red |
+| T12 | Basic secret checks | PASS — no matching sensitive paths in Git history or selected credential signatures in HEAD; not an exhaustive secret audit |
+| T13 | AWS cleanup | PASS — 16 destroyed; empty Terraform state; tagged EC2/EBS/VPC/EIP and lab IAM/OIDC absent. Final credit balance is not established here |
 
-## Evidencias a guardar
+## Recorded workflow executions
 
-Guardar URLs de PR, runs Actions, digest, imágenes de aplicación, versión/health antes y después del rollback, plan/destroy saneados, resumen de Billing. No almacenar llaves, .env, token OIDC, archivos state, plan ni credenciales.
+| Event | Evidence |
+|---|---|
+| Initial CD scan cleanup failure | [CD run](https://github.com/bcastilla115/docker-github-actions-cicd/actions/runs/51855220287) |
+| Trivy permissions fix | [PR #1](https://github.com/bcastilla115/docker-github-actions-cicd/pull/1) |
+| First successful GHCR publication | [CD run](https://github.com/bcastilla115/docker-github-actions-cicd/actions/runs/51856621480) |
+| First staging deployment, v1.0.0 | [CD run](https://github.com/bcastilla115/docker-github-actions-cicd/actions/runs/51890793419) |
+| Candidate v1.1.0 and recovery | [PR #3](https://github.com/bcastilla115/docker-github-actions-cicd/pull/3), [CD run and attempts](https://github.com/bcastilla115/docker-github-actions-cicd/actions/runs/51893015279) |
 
-**No publicar ni presentar como proyecto terminado hasta completar la matriz.**
+## Deployment trace
+
+| Version | Commit | Verified outcome |
+|---|---|---|
+| Local dev | local | Healthy, persistent volume |
+| 1.0.0 | 28e2fcb34132c26e1ea169c5fa69dd3587fd5207 | Deployed; recovered after controlled failure |
+| 1.1.0 | 7577a264429f2f9b7768218eb37d912abfcae62e | First deployment failed by design; second attempt healthy and published release tag |
+
+## Screenshots
+
+- [Terraform apply](09-terraform-apply.png)
+- [EC2 running](09a-ec2-instance-running.png)
+- [EC2 bootstrap](10a-ec2-bootstrap-ready.png)
+- [Manual staging approval](11a-staging-approval.png)
+- [Successful staging pipeline](11-cd-staging-deployment.png)
+- [Staging API verification](12a-staging-api-validation.png)
+- [Rollback logs](13-rollback-success.png)
+- [Recovery API validation](13a-rollback-api-validation.png)
+- [Final version validation](13c-staging-v1.1.0-validation.png)
+- [Terraform destruction](14-terraform-destroy.png)
+
+The optional SSM port-forwarding browser demonstration was omitted. No zero-downtime or production-grade availability claim is made. The cleanup queries were scoped to the project and its dedicated IAM resources; billing may update later.

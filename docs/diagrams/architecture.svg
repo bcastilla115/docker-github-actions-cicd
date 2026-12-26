@@ -18,7 +18,7 @@
 <g id="clust4" class="cluster">
 <title>cluster_aws</title>
 <path fill="white" stroke="#d29a50" d="M109.5,-8C109.5,-8 708.5,-8 708.5,-8 714.5,-8 720.5,-14 720.5,-20 720.5,-20 720.5,-231 720.5,-231 720.5,-237 714.5,-243 708.5,-243 708.5,-243 109.5,-243 109.5,-243 103.5,-243 97.5,-237 97.5,-231 97.5,-231 97.5,-20 97.5,-20 97.5,-14 103.5,-8 109.5,-8"/>
-<text text-anchor="middle" x="156.5" y="-227.8" font-family="Helvetica,sans-Serif" font-size="14.00">AWS us&#45;east&#45;1</text>
+<text text-anchor="middle" x="180" y="-227.8" font-family="Helvetica,sans-Serif" font-size="14.00">AWS us&#45;east&#45;2 (Ohio)</text>
 </g>
 <g id="clust5" class="cluster">
 <title>cluster_vpc</title>
@@ -63,7 +63,7 @@
 <title>pc&#45;&gt;ssm</title>
 <path fill="none" stroke="#586d81" stroke-dasharray="5,2" d="M137.26,-497.67C260.28,-491.01 507.67,-474.13 533.5,-445 584.81,-387.14 577.6,-334.53 533.5,-271 513.21,-241.77 490.75,-258.04 458.5,-243 442.33,-235.46 425.15,-226.08 410.18,-217.44"/>
 <polygon fill="#586d81" stroke="#586d81" points="411.58,-214.2 401.18,-212.17 408.04,-220.24 411.58,-214.2"/>
-<text text-anchor="middle" x="622" y="-341.8" font-family="Helvetica,sans-Serif" font-size="9.00">Session Manager tunnel</text>
+<text text-anchor="middle" x="617.5" y="-341.8" font-family="Helvetica,sans-Serif" font-size="9.00">Session Manager shell</text>
 </g>
 <!-- ci -->
 <g id="node3" class="node">
