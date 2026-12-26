@@ -98,7 +98,7 @@ Crea environment staging en GitHub, restringido a main y required reviewer con a
 Verifica AMI oficial Ubuntu 24.04 LTS de Canonical y región. Ejemplo Bash:
 
 ~~~bash
-aws ec2 describe-images --region us-east-1 --owners 099720109477 \
+aws ec2 describe-images --region us-east-2 --owners 099720109477 \
   --filters 'Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*' \
   'Name=architecture,Values=x86_64' 'Name=state,Values=available' \
   --query 'sort_by(Images,&CreationDate)[-1].[ImageId,Name,OwnerId,Architecture]' --output table
